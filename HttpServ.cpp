@@ -617,10 +617,14 @@ void CHttpServ::OnDataReceived(TcpSocket* const pTcpSocket)
                     }
 
                     wstring strModul;
-                    const auto& websockhdl = m_vHostParam[szHost].m_mWebSockHandler.find(strPath);
-                    if (websockhdl != end(m_vHostParam[szHost].m_mWebSockHandler))
+                    for (const auto& item : m_vHostParam[szHost].m_mWebSockHandler)
                     {
-                        strModul = websockhdl->second;
+                        const regex rgx(item.first);
+                        if (regex_match(strPath, rgx))
+                        {
+                            strModul = item.second;
+                            break;
+                        }
                     }
 
                     pConDetails->pWebSocket = make_unique<WebSocket>(strPath, strModul, pTcpSocket);

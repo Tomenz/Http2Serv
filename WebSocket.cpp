@@ -154,7 +154,16 @@ void WebSocket::OnDataReceivedWebSocket(TcpSocket* pTcpSocket, uint8_t* pData, s
                         OutputDebugStringA(std::string(std::string(reinterpret_cast<char*>(szData), m_soSocketParam.nLen) + "\r\n").c_str());
 
                         if (pTextDataReceived != nullptr)
-                            pTextDataReceived(pTcpSocket, m_soSocketParam.strPath.c_str(), szData, static_cast<uint32_t>(m_soSocketParam.nLen));
+                        {
+                            try
+                            {
+                                pTextDataReceived(pTcpSocket, m_soSocketParam.strPath.c_str(), szData, static_cast<uint32_t>(m_soSocketParam.nLen));
+                            }
+                            catch (...)
+                            {
+                                OutputDebugStringA("Exception in pTextDataReceived\r\n");
+                            }
+                        }
                         else
                             TextDataReceived(pTcpSocket, m_soSocketParam.strPath, szData, static_cast<uint32_t>(m_soSocketParam.nLen));
                     }
