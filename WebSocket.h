@@ -27,6 +27,7 @@ class WebSocket
         uint32_t uiMask{0};
         uint64_t nReceived{0};
         std::string strPath;
+        std::string strBuffer;
     }SOCKETPARAM;
 
 public:

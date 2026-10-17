@@ -36,7 +36,7 @@ using namespace std::placeholders;
 
 std::function<size_t(void*, const uint8_t*, uint32_t)> WebSocket::WriteBackInstance;
 
-WebSocket::WebSocket(const std::string& strPath, const std::wstring& strModulPath, TcpSocket* pTcpSocket) : m_soSocketParam({0,0,0,0,0,0,0, 0, 0, 0, ""}), m_LibHandle(nullptr), pTextDataReceived(nullptr)
+WebSocket::WebSocket(const std::string& strPath, const std::wstring& strModulPath, TcpSocket* pTcpSocket) : m_soSocketParam({0,0,0,0,0,0,0, 0, 0, 0, "", ""}), m_LibHandle(nullptr), pTextDataReceived(nullptr)
 {
     m_soSocketParam.strPath = strPath;
 
@@ -84,8 +84,6 @@ void WebSocket::OnDataReceivedWebSocket(TcpSocket* pTcpSocket, uint8_t* pData, s
 {
     if (nDataLen > 0)
     {
-        //OutputDebugString(wstring(L"Read:" + to_wstring(nDataLen) + L"\r\n").c_str());
-
         uint8_t* pBuffer = pData;
         uint8_t* pBufferEnd = pData + nDataLen;
 
@@ -140,39 +138,45 @@ void WebSocket::OnDataReceivedWebSocket(TcpSocket* pTcpSocket, uint8_t* pData, s
                 break;
 
             case 1: // Text
-            {
+                if (m_soSocketParam.stHeader.FIN == 0)
+                {
+                    m_soSocketParam.strBuffer.append(reinterpret_cast<const char*>(szData), nBlockSize);
+                    break;
+                }
+
                 if (m_soSocketParam.nReceived == m_soSocketParam.nLen)
                 {
-                    if (m_soSocketParam.stHeader.FIN == 1)
+                    if (!m_soSocketParam.strBuffer.empty())
                     {
-                        int iHeaderLen = 2;
-                        if (m_soSocketParam.nLen > 125)
-                            iHeaderLen += 2;
-                        if (m_soSocketParam.nLen > 65535)
-                            iHeaderLen += 6;
-
-                        OutputDebugStringA(std::string(std::string(reinterpret_cast<char*>(szData), m_soSocketParam.nLen) + "\r\n").c_str());
-
-                        if (pTextDataReceived != nullptr)
-                        {
-                            try
-                            {
-                                pTextDataReceived(pTcpSocket, m_soSocketParam.strPath.c_str(), szData, static_cast<uint32_t>(m_soSocketParam.nLen));
-                            }
-                            catch (...)
-                            {
-                                OutputDebugStringA("Exception in pTextDataReceived\r\n");
-                            }
-                        }
-                        else
-                            TextDataReceived(pTcpSocket, m_soSocketParam.strPath, szData, static_cast<uint32_t>(m_soSocketParam.nLen));
+                        m_soSocketParam.strBuffer.append(reinterpret_cast<const char*>(szData), nBlockSize);
+                        szData = reinterpret_cast<uint8_t*>(const_cast<char*>(m_soSocketParam.strBuffer.c_str()));
                     }
+
+                    OutputDebugStringA(std::string(std::string(reinterpret_cast<char*>(szData), m_soSocketParam.nLen) + "\r\n").c_str());
+
+                    if (pTextDataReceived != nullptr)
+                    {
+                        try
+                        {
+                            pTextDataReceived(pTcpSocket, m_soSocketParam.strPath.c_str(), szData, static_cast<uint32_t>(m_soSocketParam.nLen));
+                        }
+                        catch (...)
+                        {
+                            OutputDebugStringA("Exception in pTextDataReceived\r\n");
+                        }
+                    }
+                    else
+                        TextDataReceived(pTcpSocket, m_soSocketParam.strPath, szData, static_cast<uint32_t>(m_soSocketParam.nLen));
 
                     m_soSocketParam.stHeader = { 0, 0, 0, 0, 0, 0, 0 };
                     m_soSocketParam.nReceived = m_soSocketParam.nLen = 0;
+                    m_soSocketParam.strBuffer.clear();
                 }
-            }
-            break;
+                else // Nur ein Teil empfangen, warten auf den Rest
+                {
+                    m_soSocketParam.strBuffer.append(reinterpret_cast<const char*>(szData), nBlockSize);
+                }
+                break;
 
             case 2: // binary
 #if defined(_WIN32) || defined(_WIN64)
@@ -197,7 +201,10 @@ void WebSocket::OnDataReceivedWebSocket(TcpSocket* pTcpSocket, uint8_t* pData, s
                     sCode = ntohs(*(reinterpret_cast<short*>(szData)));
                 szData += 2;
 
-                std::shared_ptr<uint8_t[]> spOutput(new uint8_t[m_soSocketParam.nLen + 2]);
+                if (pRemoveWriteCallback != nullptr)
+                    pRemoveWriteCallback(pTcpSocket);
+
+                std::unique_ptr<uint8_t[]> spOutput(new uint8_t[m_soSocketParam.nLen + 2]);
 
                 HEADER* sHeader = reinterpret_cast<HEADER*>(spOutput.get());
                 *sHeader = { 0, 0, 0, 0, 0, 0, 0 };
