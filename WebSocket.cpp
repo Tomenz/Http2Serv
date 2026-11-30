@@ -152,7 +152,7 @@ void WebSocket::OnDataReceivedWebSocket(TcpSocket* pTcpSocket, uint8_t* pData, s
                         szData = reinterpret_cast<uint8_t*>(const_cast<char*>(m_soSocketParam.strBuffer.c_str()));
                     }
 
-                    OutputDebugStringA(std::string(std::string(reinterpret_cast<char*>(szData), m_soSocketParam.nLen) + "\r\n").c_str());
+                    //OutputDebugStringA(std::string(std::string(reinterpret_cast<char*>(szData), m_soSocketParam.nLen) + "\r\n").c_str());
 
                     if (pTextDataReceived != nullptr)
                     {

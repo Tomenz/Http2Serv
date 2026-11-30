@@ -630,6 +630,12 @@ void CHttpServ::OnDataReceived(TcpSocket* const pTcpSocket)
                     pConDetails->pWebSocket = make_unique<WebSocket>(strPath, strModul, pTcpSocket);
                     pConDetails->pTimer->Stop();
 
+                    CLogFile::GetInstance(m_vHostParam[szHost].m_strLogFile) << pTcpSocket->GetClientAddr() << " - - [" << CLogFile::LOGTYPES::PUTTIME << "] \""
+                        << pConDetails->HeaderList.find(":method")->second << " " << strPath << " HTTP/1.1\" 101 - \""
+                        << (pConDetails->HeaderList.find("referer") != end(pConDetails->HeaderList) ? pConDetails->HeaderList.find("referer")->second : "-") << "\" \""
+                        << (pConDetails->HeaderList.find("user-agent") != end(pConDetails->HeaderList) ? pConDetails->HeaderList.find("user-agent")->second : "-") << "\""
+                        << CLogFile::LOGTYPES::END;
+
                     m_mtxConnections.unlock();
                     return;
                 }
