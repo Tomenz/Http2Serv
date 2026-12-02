@@ -6,7 +6,7 @@
 #include "WebSocket.h"
 
 #if defined (_WIN32) || defined (_WIN64)
-#include <Ws2tcpip.h>
+//#include <Ws2tcpip.h>
 #else
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -40,10 +40,33 @@ WebSocket::WebSocket(const std::string& strPath, const std::wstring& strModulPat
 {
     m_soSocketParam.strPath = strPath;
 
-#if defined(_WIN32) || defined(_WIN64)
-#else
     if (strModulPath.empty() == false)
     {
+#if defined(_WIN32) || defined(_WIN64)
+        m_LibHandle = LoadLibrary(strModulPath.c_str());
+        if (m_LibHandle != NULL)    // If the handle is valid, try to get the function address.
+        {
+            pSetWriteCallback = (void (__cdecl *)(void(*callback)(void* /*pId*/, const uint8_t* /*szData*/, uint32_t /*nDataLen*/), void* pId))GetProcAddress(m_LibHandle, "SetWriteCallback");
+            pRemoveWriteCallback = (void (__cdecl *)(void* pId))GetProcAddress(m_LibHandle, "RemoveWriteCallback");
+            pTextDataReceived = (void (__cdecl *)(void*, const char*, uint8_t*, uint32_t))GetProcAddress(m_LibHandle, "TextDataReceived");
+            pBinaryDataReceived = (void (__cdecl *)(void*, const char*, uint8_t*, uint32_t, bool))GetProcAddress(m_LibHandle, "BinaryDataReceived");
+            pPongReceived = (void (__cdecl *)(void*))GetProcAddress(m_LibHandle, "PongReceived");
+
+            if (!pSetWriteCallback || !pRemoveWriteCallback || (!pTextDataReceived && !pBinaryDataReceived && !pPongReceived)) {
+                OutputDebugStringA(std::string("Error: " + std::to_string(GetLastError()) + "\r\n").c_str());
+                FreeLibrary(m_LibHandle);
+                m_LibHandle = NULL;
+                return;
+            }
+
+            WebSocket::WriteBackInstance = std::bind(&WebSocket::WriteData, this, _1, _2, _3);
+            pSetWriteCallback(&WebSocket::staticWriteBack, reinterpret_cast<void*>(pTcpSocket));
+        }
+        else
+        {
+            OutputDebugStringA(std::string("Error: " + std::to_string(GetLastError()) + "\r\n").c_str());
+        }
+#else
         m_LibHandle = dlopen(ConvertToByte(strModulPath).c_str(), RTLD_LAZY);
         if (m_LibHandle)
         {
@@ -67,13 +90,15 @@ WebSocket::WebSocket(const std::string& strPath, const std::wstring& strModulPat
         {
             OutputDebugStringA(std::string("Error: " + std::string(dlerror()) + "\r\n").c_str());
         }
-    }
 #endif
+    }
 }
 
 WebSocket::~WebSocket()
 {
 #if defined(_WIN32) || defined(_WIN64)
+    if (m_LibHandle != NULL)
+        FreeLibrary(m_LibHandle);
 #else
     if (m_LibHandle != nullptr)
         dlclose(m_LibHandle);

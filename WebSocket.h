@@ -4,6 +4,10 @@
 #include <mutex>
 #include <functional>
 
+#if defined (_WIN32) || defined (_WIN64)
+#include <Windows.h>
+#endif
+
 #include "SocketLib/SocketLib.h"
 
 class WebSocket
@@ -49,7 +53,11 @@ public:
 
 private:
     SOCKETPARAM m_soSocketParam;
+#if defined(_WIN32) || defined(_WIN64)
+    HINSTANCE m_LibHandle;
+#else
     void* m_LibHandle;
+#endif
     void (*pSetWriteCallback)(void(*callback)(void* /*pId*/, const uint8_t* /*szData*/, uint32_t /*nDataLen*/), void* /*pId*/);
     void (*pRemoveWriteCallback)(void* /*pId*/);
     void (*pTextDataReceived)(void* /*pId*/, const char* /*strPath*/, uint8_t* /*szData*/, uint32_t /*nDataLen*/);
